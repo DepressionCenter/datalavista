@@ -32,17 +32,18 @@ If you only want to see the existing app, you can also open
 Edit the HTML and numbered JavaScript files under `src/`. Rebuild, then reload
 the local preview. Run these commands in a second terminal at the repository root:
 
-```sh
 bash build.sh
 node --check dist/datalavista.js
+bash tests/check-repository.sh main
+pip install -r requirements-docs.txt
+mkdocs build --strict
+python -m unittest tests/docs_links_test.py
 node --test tests/*.test.cjs
-bash tests/check-repository.sh
-```
 
 The shell build uses Bash, Python 3 and esbuild. For a first download it also
 uses curl and tar. On Windows, run `.\build.ps1` from PowerShell with Git and
 tar available. Both scripts can use esbuild from your PATH or download the
-pinned version. Node.js runs the tests; it is not needed to view the app.
+Node.js 18 or later runs the tests; it is not needed to view the app.
 See [repository maintenance](docs/repository-maintenance.md#application-files-and-builds)
 for platform and processor support, and for the four generated files. Keep
 changes under `dist/` out of your commit: the publish workflow rebuilds them
