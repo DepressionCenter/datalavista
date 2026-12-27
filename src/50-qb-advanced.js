@@ -150,9 +150,11 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         const now = new Date();
         const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
         const fmt = (/** @type {Date} */ d) => `'${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}'`;
+        // Half-open ranges: end before the day after the last day, so date-time
+        // values such as '2026-12-31 10:00:00' on the last day are included.
+        const dayAfter = (/** @type {Date} */ d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
 
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const todayStr = fmt(today);
 
         const fyM = (DataLaVistaState.FiscalYearStartMonth || 7) - 1;  // 0-indexed
         function fiscalStart(/** @type {number} */ yr) { return new Date(yr, fyM, 1); }
@@ -162,59 +164,59 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
         switch (op) {
           case 'THIS_YEAR': {
             const s = fmt(new Date(today.getFullYear(), 0, 1));
-            const e = fmt(new Date(today.getFullYear(), 11, 31));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${e}`;
+            const e = new Date(today.getFullYear(), 11, 31);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'LAST_YEAR': {
             const y = today.getFullYear() - 1;
-            return `${colExpr} >= '${y}-01-01' AND ${colExpr} <= '${y}-12-31'`;
+            return `${colExpr} >= '${y}-01-01' AND ${colExpr} < '${y + 1}-01-01'`;
           }
           case 'THIS_FISCAL': {
             const fy = today.getMonth() >= fyM ? today.getFullYear() : today.getFullYear() - 1;
             const s = fmt(fiscalStart(fy));
-            const e = fmt(fiscalEnd(fy));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${e}`;
+            const e = fiscalEnd(fy);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'LAST_FISCAL': {
             const fy = (today.getMonth() >= fyM ? today.getFullYear() : today.getFullYear() - 1) - 1;
             const s = fmt(fiscalStart(fy));
-            const e = fmt(fiscalEnd(fy));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${e}`;
+            const e = fiscalEnd(fy);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'THIS_ACADEMIC': {
             // Academic year: Aug 1 – July 31
             const ay = today.getMonth() >= 7 ? today.getFullYear() : today.getFullYear() - 1;
             const s = fmt(academicStart(ay));
-            const e = fmt(new Date(ay + 1, 6, 31));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${e}`;
+            const e = new Date(ay + 1, 6, 31);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'LAST_ACADEMIC': {
             const ay = (today.getMonth() >= 7 ? today.getFullYear() : today.getFullYear() - 1) - 1;
             const s = fmt(academicStart(ay));
-            const e = fmt(new Date(ay + 1, 6, 31));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${e}`;
+            const e = new Date(ay + 1, 6, 31);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'THIS_MONTH': {
             const s = fmt(new Date(today.getFullYear(), today.getMonth(), 1));
-            const e = fmt(new Date(today.getFullYear(), today.getMonth() + 1, 0));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${e}`;
+            const e = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'LAST_MONTH': {
             const s = fmt(new Date(today.getFullYear(), today.getMonth() - 1, 1));
-            const e = fmt(new Date(today.getFullYear(), today.getMonth(), 0));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${e}`;
+            const e = new Date(today.getFullYear(), today.getMonth(), 0);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'THIS_WEEK': {
             const dow = today.getDay();
             const s = new Date(today); s.setDate(today.getDate() - dow);
             const e = new Date(s); e.setDate(s.getDate() + 6);
-            return `${colExpr} >= ${fmt(s)} AND ${colExpr} <= ${fmt(e)}`;
+            return `${colExpr} >= ${fmt(s)} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'LAST_WEEK': {
             const dow = today.getDay();
             const s = new Date(today); s.setDate(today.getDate() - dow - 7);
             const e = new Date(s); e.setDate(s.getDate() + 6);
-            return `${colExpr} >= ${fmt(s)} AND ${colExpr} <= ${fmt(e)}`;
+            return `${colExpr} >= ${fmt(s)} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'THIS_BIZ_WEEK': {
             const dow = today.getDay();
@@ -222,38 +224,38 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
             const diffToMonday = dow === 0 ? 6 : dow - 1;
             const s = new Date(today); s.setDate(today.getDate() - diffToMonday); // Monday
             const e = new Date(s); e.setDate(s.getDate() + 4); // Friday
-            return `${colExpr} >= ${fmt(s)} AND ${colExpr} <= ${fmt(e)}`;
+            return `${colExpr} >= ${fmt(s)} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
           case 'LAST_BIZ_WEEK': {
             const dow = today.getDay();
             const diffToMonday = dow === 0 ? 6 : dow - 1;
             const s = new Date(today); s.setDate(today.getDate() - diffToMonday - 7); // Last Monday
             const e = new Date(s); e.setDate(s.getDate() + 4); // Last Friday
-            return `${colExpr} >= ${fmt(s)} AND ${colExpr} <= ${fmt(e)}`;
+            return `${colExpr} >= ${fmt(s)} AND ${colExpr} < ${fmt(dayAfter(e))}`;
           }
-          case 'TODAY': return `${colExpr} >= ${todayStr} AND ${colExpr} < '${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate() + 1)}'`;
+          case 'TODAY': return `${colExpr} >= ${fmt(today)} AND ${colExpr} < ${fmt(dayAfter(today))}`;
           case 'PAST_X_DAYS': {
             const x = parseInt(value) || 1;
             const s = new Date(today); s.setDate(today.getDate() - x + 1);
-            return `${colExpr} >= ${fmt(s)} AND ${colExpr} <= ${todayStr}`;
+            return `${colExpr} >= ${fmt(s)} AND ${colExpr} < ${fmt(dayAfter(today))}`;
           }
           case 'PAST_X_MONTHS': {
             const x = parseInt(value) || 1;
             const s = new Date(today); s.setMonth(today.getMonth() - x + 1); s.setDate(1);
-            return `${colExpr} >= ${fmt(s)} AND ${colExpr} <= ${todayStr}`;
+            return `${colExpr} >= ${fmt(s)} AND ${colExpr} < ${fmt(dayAfter(today))}`;
           }
           case 'PAST_X_YEARS': {
             const x = parseInt(value) || 1;
             const s = new Date(today); s.setFullYear(today.getFullYear() - x + 1); s.setMonth(0); s.setDate(1);
-            return `${colExpr} >= ${fmt(s)} AND ${colExpr} <= ${todayStr}`;
+            return `${colExpr} >= ${fmt(s)} AND ${colExpr} < ${fmt(dayAfter(today))}`;
           }
           case 'PAST_X_FISCAL': {
             const x = parseInt(value) || 1;
             const fy = (today.getMonth() >= fyM ? today.getFullYear() : today.getFullYear() - 1) - x + 1;
             const s = fmt(fiscalStart(fy));
             const currFy = today.getMonth() >= fyM ? today.getFullYear() : today.getFullYear() - 1;
-            const currFyEnd = fmt(fiscalEnd(currFy));
-            return `${colExpr} >= ${s} AND ${colExpr} <= ${currFyEnd}`;
+            const currFyEnd = fiscalEnd(currFy);
+            return `${colExpr} >= ${s} AND ${colExpr} < ${fmt(dayAfter(currFyEnd))}`;
           }
           default: return null;
         }
