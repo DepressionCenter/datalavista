@@ -3,7 +3,7 @@ This file is part of DataLaVista™
 22-alasql.js: AlaSQL in-browser SQL engine setup and custom functions.
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-03-24
-Last Modified: 2026-04-06
+Last Modified: 2026-12-30
 Summary: AlaSQL in-browser SQL engine setup and custom functions.
 Notes: See README file for documentation and full license information.
 Website: https://github.com/DepressionCenter/datalavista
@@ -721,6 +721,33 @@ alasql.from.DLV_ARRAY_EXTRACT_ELEMENT = function(tableName, opts, cb, idx, query
           return v != null ? String(v) : null;
         }).filter(s => s != null && s !== '');
         return parts.length > 0 ? parts.join(separator) : null;
+      };
+
+      const joinObjectIds = new WeakMap();
+      let nextJoinId = 0;
+
+      /**
+       * Build one comparison key so AlaSQL can index a join on several columns.
+       * @param {...*} parts The column values from one row, in join order.
+       * @returns {string} A typed key for equality checks within this session.
+       * Missing values and invalid dates get a fresh key so they never match.
+       */
+      alasql.fn.DLV_KEY = function(...parts) {
+        let key = '';
+        for (let part of parts) {
+          const type = part instanceof Date ? 'date' : typeof part;
+          if (type === 'date') part = part.getTime();
+          if (part == null || Number.isNaN(part)) return 'missing:' + nextJoinId++;
+          // Preserve reference equality for records and arrays.
+          if (type === 'object' || type === 'function') {
+            if (!joinObjectIds.has(part)) joinObjectIds.set(part, nextJoinId++);
+            part = joinObjectIds.get(part);
+          }
+          // A length prefix keeps field boundaries intact even in arbitrary text.
+          const text = String(part);
+          key += type + ':' + text.length + ':' + text;
+        }
+        return key;
       };
 
       // ── DLV_KEYS: return the keys of an object (or array of objects) joined with '; ' ─

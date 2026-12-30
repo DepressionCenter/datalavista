@@ -3,7 +3,7 @@ This file is part of DataLaVista™
 data.test.cjs: Unit tests for column names and chart queries.
 Author(s): Gabriel Mongefranco.
 Created: 2026-10-27
-Last Modified: 2026-10-27
+Last Modified: 2026-12-30
 Summary: Checks the column renaming that keeps tables queryable and the SQL built for conditioned chart series.
 Notes: See README file for documentation and full license information.
 Website: https://github.com/DepressionCenter/datalavista
@@ -80,4 +80,80 @@ test('conditioned SUM and Count series build the right SQL', () => {
   assert.match(sql, /SUM\(CASE WHEN \[Status\] = 'Active' THEN 1 ELSE 0 END\)/);
   assert.match(sql, /SUM\(\[Budget\]\)/);
   assert.match(sql, /FROM \[dlv_results\] GROUP BY \[Grp\]/);
+});
+
+// Run the query builder's SQL against the copy of AlaSQL shipped with the app.
+function joinFixture(left, right) {
+  const alasql = require('../src/lib/alasql.min.js');
+  const get = loadSource({ alasql, Date });
+  get('setupAlaSQL')();
+  const db = new alasql.Database();
+  db.exec('CREATE TABLE [Visits]');
+  db.exec('CREATE TABLE [Readings]');
+  db.tables.Visits.data = left;
+  db.tables.Readings.data = right;
+  const state = get('DataLaVistaState');
+  const pairs = [
+    { fromKey: 'pid', toKey: 'subject' },
+    { fromKey: 'slot', toKey: 'minuteNo' },
+    { fromKey: 'site', toKey: 'location' },
+  ];
+  function build(type, count, keysConj = 'AND') {
+    state.advancedQB = {
+      nodes: {
+        a: { tableName: 'Visits', selectedFields: ['visitId'] },
+        b: { tableName: 'Readings', selectedFields: ['readingId'] },
+      },
+      nodeAliases: { a: 'v', b: 'r' },
+      joins: [{ type, fromNode: 'a', toNode: 'b', keys: pairs.slice(0, count), keysConj }],
+    };
+    get('rebuildAdvancedSQL')();
+    return state.sql;
+  }
+  return { build, run: sql => db.exec(get('preprocessSQL')(sql)) };
+}
+
+test('multi-column joins preserve duplicate matches, missing rows, types and key boundaries', () => {
+  const shared = { id: 1 };
+  const { build, run } = joinFixture([
+    { visitId: 1, pid: 1, slot: 'am', site: 'East' },
+    { visitId: 2, pid: null, slot: 'am', site: 'East' },
+    { visitId: 3, pid: 'a\u0001string:b', slot: 'c', site: 'West' },
+    { visitId: 4, pid: "O'Brien", site: 'West' },
+    { visitId: 5, pid: shared, slot: 'am', site: 'West' },
+  ], [
+    { readingId: 10, subject: 1, minuteNo: 'am', location: 'East' },
+    { readingId: 11, subject: 1, minuteNo: 'am', location: 'West' },
+    { readingId: 12, subject: '1', minuteNo: 'am', location: 'East' },
+    { readingId: 13, subject: null, minuteNo: 'am', location: 'East' },
+    { readingId: 14, subject: 'a', minuteNo: 'b\u0001string:c', location: 'West' },
+    { readingId: 15, subject: "O'Brien", location: 'West' },
+    { readingId: 16, subject: shared, minuteNo: 'am', location: 'West' },
+    { readingId: 17, subject: { id: 1 }, minuteNo: 'am', location: 'West' },
+  ]);
+  for (const type of ['INNER', 'LEFT', 'RIGHT']) {
+    for (const count of [2, 3]) {
+      const sql = build(type, count);
+      assert.match(sql, /ON DLV_KEY\(/);
+      const oldCondition = '[v].[pid] = [r].[subject] AND [v].[slot] = [r].[minuteNo]' +
+        (count === 3 ? ' AND [v].[site] = [r].[location]' : '');
+      const saved = sql.replace(/ON .+/, 'ON ' + oldCondition);
+      assert.deepEqual(run(sql), run(saved));
+    }
+  }
+  assert.ok(build('LEFT', 1).includes('ON [v].[pid] = [r].[subject]\n'));
+  assert.ok(build('INNER', 2, 'OR').includes('ON [v].[pid] = [r].[subject] OR [v].[slot] = [r].[minuteNo]'));
+});
+
+test('date keys match by time, without matching numbers or invalid dates', () => {
+  const { build, run } = joinFixture([
+    { visitId: 1, pid: 'A', slot: new Date(0) },
+    { visitId: 2, pid: 'A', slot: new Date(NaN) },
+  ], [
+    { readingId: 10, subject: 'A', minuteNo: new Date(0) },
+    { readingId: 11, subject: 'A', minuteNo: 0 },
+    { readingId: 12, subject: 'A', minuteNo: new Date(1) },
+    { readingId: 13, subject: 'A', minuteNo: new Date(NaN) },
+  ]);
+  assert.deepEqual(run(build('INNER', 2)), [{ visitId: 1, readingId: 10 }]);
 });
