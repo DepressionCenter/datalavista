@@ -3,7 +3,7 @@ This file is part of DataLaVista™
 docs/repository-maintenance.md
 Author(s): Gabriel Mongefranco.
 Created: 2026-10-25
-Last Modified: 2026-10-28
+Last Modified: 2026-12-30
 Summary: Explains where the application source lives, how to build and test it, and how the website, the help pages, and releases are published.
 Notes: See README file for documentation and full license information.
 
@@ -117,9 +117,9 @@ files in build order inside a Node.js sandbox, with small stand-ins for the page
 The tests then call the application's functions directly, such as `parseCSV`,
 `buildWidgetSQL`, and `makeColumnNamesQueryable`. `tests/bundle-guard.test.cjs`
 runs the two guard files around a probe, and `tests/build-platform.test.cjs`
-runs the esbuild platform choice from `build.sh` through Bash. Code that needs a
-real page, such as drawing the interface or running a query in AlaSQL, isn't
-covered.
+runs the esbuild platform choice from `build.sh` through Bash. The join tests in
+`tests/data.test.cjs` run the Query Builder's SQL with the copy of AlaSQL in
+`src/lib/`. Drawing the interface still needs a browser check.
 
 The functions on `window.dlv`, listed in `src/95-public-api.js`, are the app's
 public interface. Browser checks and other pages call the app through it, and

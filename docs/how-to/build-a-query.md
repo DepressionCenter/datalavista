@@ -3,7 +3,7 @@ This file is part of DataLaVista™
 docs/how-to/build-a-query.md
 Author(s): Gabriel Mongefranco, Jeremy Gluskin, Shelley Boa.
 Created: 2026-10-28
-Last Modified: 2026-10-28
+Last Modified: 2026-12-30
 Summary: Explains the Query Builder, the SQL Editor, and the checks to make on the results preview before designing a dashboard.
 Notes: See README file for documentation and full license information.
 
@@ -55,6 +55,22 @@ several tables. As you type, the editor suggests table names, field names, the
 extra fields DataLaVista adds, and SQL keywords. Use the `->` operator to reach
 the parts of a field that holds a record, such as the `Data` fields described in
 [Connect to data](connect-to-data.md).
+
+If a join on several columns is slow, try `DLV_KEY`. The Advanced Query Builder
+uses it when all pairs of columns must match. In the SQL Editor, list the
+columns in the same order on both sides of the join.
+
+```sql
+SELECT v.visitId, r.readingId
+FROM Visits AS v
+LEFT JOIN Readings AS r
+  ON DLV_KEY(v.pid, v.slot) = DLV_KEY(r.subject, r.minuteNo)
+```
+
+Here the person and time slot must both match. A missing value in either
+column prevents a match. The number `1` and the text `'1'` are different.
+Two dates match if they represent the same instant. You can still run saved
+queries that use `AND`.
 
 ### Check the results preview
 

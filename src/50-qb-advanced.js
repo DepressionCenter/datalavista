@@ -3,7 +3,7 @@ This file is part of DataLaVista
 52-qb-advanced.js: Advanced query builder - visual join graph, nodes, and options panel.
 Author(s): Gabriel Mongefranco; Jeremy Gluskin; Shelley Boa.
 Created: 2026-03-24
-Last Modified: 2026-04-06
+Last Modified: 2026-12-30
 Summary: Advanced query builder - visual join graph, nodes, and options panel.
 Notes: See README file for documentation and full license information.
 Website: https://github.com/DepressionCenter/datalavista
@@ -3156,9 +3156,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
                    + ` ON [${dlvAlias}].[${parentJoinKey}] = [${_dlvBridge}].[_LookupId]`;
             }
           } else {
-            const _keysConj = j.keysConj === 'OR' ? ' OR ' : ' AND ';
-            const onClauses = j.keys.map(kp => `[${fromAlias}].[${kp.fromKey}] = [${toAlias}].[${kp.toKey}]`).join(_keysConj);
-            sql += `\n${j.type} JOIN ${fromFrag(newNodeId, newNd)} ON ${onClauses}`;
+            const fromCols = j.keys.map(kp => `[${fromAlias}].[${kp.fromKey}]`);
+            const toCols = j.keys.map(kp => `[${toAlias}].[${kp.toKey}]`);
+            const onClause = j.keys.length > 1 && j.keysConj !== 'OR'
+              ? `DLV_KEY(${fromCols.join(', ')}) = DLV_KEY(${toCols.join(', ')})`
+              : fromCols.map((col, i) => `${col} = ${toCols[i]}`).join(' OR ');
+            sql += `\n${j.type} JOIN ${fromFrag(newNodeId, newNd)} ON ${onClause}`;
           }
         }
 
